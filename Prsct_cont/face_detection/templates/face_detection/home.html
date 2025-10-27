@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Face Detection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f8;
+            margin: 0;
+            color: #1f2933;
+        }
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+            align-items: center;
+        }
+        .video-container {
+            width: 100%;
+            max-width: 640px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(31, 41, 51, 0.15);
+            border: 2px solid #2563eb;
+            background-color: #000;
+        }
+        .video-container img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            text-align: center;
+        }
+        h2 {
+            align-self: flex-start;
+            font-size: 1.5rem;
+            margin: 0;
+        }
+        .captures {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+        }
+        .capture-card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 18px rgba(31, 41, 51, 0.08);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .capture-card img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+        }
+        .capture-card span {
+            padding: 12px;
+            font-size: 0.9rem;
+            color: #4b5563;
+        }
+        .empty-state {
+            width: 100%;
+            text-align: center;
+            font-size: 1rem;
+            color: #6b7280;
+        }
+        .actions {
+            width: 100%;
+            display: flex;
+            justify-content: flex-end;
+        }
+        button {
+            background-color: #dc2626;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+        button:hover {
+            background-color: #b91c1c;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+            transform: none;
+        }
+        .status-banner {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-weight: 600;
+            display: none;
+            box-sizing: border-box;
+        }
+        .status-banner.show {
+            display: block;
+        }
+        .status-banner.success {
+            background-color: #dcfce7;
+            color: #166534;
+            border: 1px solid #22c55e;
+        }
+        .status-banner.warning {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #f59e0b;
+        }
+        .status-banner.info {
+            background-color: #e0f2fe;
+            color: #075985;
+            border: 1px solid #38bdf8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sistema de Detección Facial</h1>
+        <div id="statusBanner" class="status-banner info" role="status" aria-live="polite"></div>
+
+        <div class="video-container">
+            <img id="videoFeed" src="{% url 'video_feed' %}" alt="Transmisión en vivo de la cámara">
+        </div>
+
+        <div class="actions">
+            <button id="clearCaptures" type="button">Vaciar capturas</button>
+        </div>
+
+        <h2>Capturas recientes</h2>
+        <div class="captures" id="capturesGrid">
+            {% if captures %}
+                {% for capture in captures %}
+                <div class="capture-card">
+                    <img src="{{ capture.image.url }}" alt="Captura de rostro">
+                    <span>{{ capture.timestamp|date:"d/m/Y H:i:s" }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">No hay capturas registradas todavía.</div>
+            {% endif %}
+        </div>
+    </div>
+    <script>
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) {
+                return parts.pop().split(';').shift();
+            }
+            return null;
+        }
+
+        const capturesGrid = document.getElementById('capturesGrid');
+        const statusBanner = document.getElementById('statusBanner');
+        const clearButton = document.getElementById('clearCaptures');
+        const csrftoken = getCookie('csrftoken');
+
+        function renderCaptures(captures) {
+            if (!captures.length) {
+                capturesGrid.innerHTML = '<div class="empty-state">No hay capturas registradas todavía.</div>';
+                return;
+            }
+
+            const now = Date.now();
+            const cards = captures.map(capture => `
+                <div class="capture-card">
+                    <img src="${capture.image_url}?v=${now}" alt="Captura de rostro">
+                    <span>${capture.timestamp}</span>
+                </div>
+            `);
+            capturesGrid.innerHTML = cards.join('');
+        }
+
+        async function fetchCaptures() {
+            try {
+                const response = await fetch('{% url "captures_api" %}');
+                if (!response.ok) {
+                    throw new Error('No se pudieron obtener las capturas');
+                }
+                const data = await response.json();
+                renderCaptures(data.captures || []);
+            } catch (error) {
+                console.error('Error al actualizar las capturas:', error);
+            }
+        }
+
+        function updateStatusBanner(payload) {
+            if (!payload || !payload.message) {
+                statusBanner.textContent = '';
+                statusBanner.className = 'status-banner info';
+                return;
+            }
+
+            const level = payload.level || 'info';
+            statusBanner.textContent = payload.message;
+            statusBanner.className = `status-banner show ${level}`;
+        }
+
+        async function fetchStatus() {
+            try {
+                const response = await fetch('{% url "status_api" %}');
+                if (!response.ok) {
+                    throw new Error('No se pudo obtener el estado');
+                }
+                const data = await response.json();
+                updateStatusBanner(data);
+            } catch (error) {
+                console.error('Error al consultar el estado:', error);
+            }
+        }
+
+        if (clearButton) {
+            clearButton.addEventListener('click', async () => {
+                clearButton.disabled = true;
+                try {
+                    const response = await fetch('{% url "clear_captures" %}', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken || '',
+                        },
+                    });
+                    if (!response.ok) {
+                        throw new Error('No se pudo limpiar la galería');
+                    }
+                    await fetchCaptures();
+                    await fetchStatus();
+                } catch (error) {
+                    console.error('Error al vaciar las capturas:', error);
+                } finally {
+                    clearButton.disabled = false;
+                }
+            });
+        }
+
+        fetchCaptures();
+        fetchStatus();
+        setInterval(fetchCaptures, 5000);
+        setInterval(fetchStatus, 3000);
+    </script>
+</body>
+</html>
