@@ -1,5 +1,5 @@
 [README.md](https://github.com/user-attachments/files/23174171/README.md)
-# Detector_Rostrossssssss
+# Detector_Rostros
 
 Sistema de detección facial en tiempo real construido con Django y OpenCV. Cada vez que la cámara identifica exactamente un rostro se genera una captura, se guarda como imagen en `media/face_captures/` y se registra en una base de datos SQLite. El panel web permite ver el stream en vivo, consultar las capturas recientes y vaciar el historial cuando sea necesario.
 
