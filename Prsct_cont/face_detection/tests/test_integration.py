@@ -6,8 +6,7 @@ from django.test import TestCase, RequestFactory, override_settings
 from django.urls import reverse
 
 from face_detection import views
-from . import test_detector as _
-from ..models import FaceCapture
+from face_detection.models import FaceCapture
 
 
 @override_settings(MEDIA_ROOT=os.path.join(os.path.dirname(__file__), 'tmp_media'))
